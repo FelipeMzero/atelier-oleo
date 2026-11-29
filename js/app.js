@@ -526,6 +526,7 @@
     comparisonOverlay.classList.toggle('hidden', !enabled);
     comparisonSlider.classList.toggle('hidden', !enabled);
     badgeAfter.classList.toggle('hidden', !enabled);
+    canvasWrapper.style.touchAction = enabled ? 'none' : 'pan-y';
     updateSplitPosition(state.splitPercent);
   }
 
@@ -538,11 +539,15 @@
 
   let isDraggingSlider = false;
   let isPeekingOriginal = false;
+  let peekTimer = null;
+  let touchStartX = 0;
   let touchStartY = 0;
 
   canvasWrapper.addEventListener('pointerdown', (e) => {
     if (!state.sourceImage) return;
+    touchStartX = e.clientX;
     touchStartY = e.clientY;
+
     if (state.isComparing) {
       isDraggingSlider = true;
       handleSliderPointer(e);
@@ -554,9 +559,16 @@
         }
       }
     } else {
-      isPeekingOriginal = true;
-      comparisonOverlay.style.clipPath = 'inset(0 0 0 0)';
-      comparisonOverlay.classList.remove('hidden');
+      // No mouse ativa imediatamente; no touch aguarda leve pressão (140ms)
+      // para não disparar quando o usuário está apenas deslizando o dedo para rolar a página
+      clearTimeout(peekTimer);
+      const delay = e.pointerType === 'mouse' ? 0 : 140;
+      peekTimer = setTimeout(() => {
+        isPeekingOriginal = true;
+        comparisonOverlay.style.clipPath = 'inset(0 0 0 0)';
+        comparisonOverlay.classList.remove('hidden');
+      }, delay);
+
       if (e.pointerType === 'mouse' && canvasWrapper.setPointerCapture) {
         try {
           canvasWrapper.setPointerCapture(e.pointerId);
@@ -570,14 +582,19 @@
   canvasWrapper.addEventListener('pointermove', (e) => {
     if (isDraggingSlider && state.isComparing) {
       handleSliderPointer(e);
-    } else if (isPeekingOriginal && e.pointerType !== 'mouse') {
-      if (Math.abs(e.clientY - touchStartY) > 10) {
-        endPointerInteraction();
+    } else if (!state.isComparing) {
+      // Se mover o dedo antes do timer disparar, cancela para permitir scroll nativo sem piscar
+      if (Math.abs(e.clientY - touchStartY) > 8 || Math.abs(e.clientX - touchStartX) > 8) {
+        clearTimeout(peekTimer);
+        if (isPeekingOriginal) {
+          endPointerInteraction();
+        }
       }
     }
   });
 
   const endPointerInteraction = () => {
+    clearTimeout(peekTimer);
     isDraggingSlider = false;
     if (isPeekingOriginal) {
       isPeekingOriginal = false;
@@ -690,7 +707,14 @@
       state.totalStrokesRendered++;
     }
 
-    engine.applyImpastoAndCanvasLighting(params, preset, false);
+    // Otimização para dispositivos móveis: atualiza iluminação 3D com cadência suave
+    const now = performance.now();
+    const isMobile = window.innerWidth <= 860;
+    const interval = isMobile ? 32 : 16;
+    if (!state.lastLightingUpdate || now - state.lastLightingUpdate >= interval || state.strokeIndex >= total) {
+      engine.applyImpastoAndCanvasLighting(params, preset, false);
+      state.lastLightingUpdate = now;
+    }
 
     const pct = Math.min(100, Math.round((state.strokeIndex / total) * 100));
     progressFill.style.width = `${pct}%`;

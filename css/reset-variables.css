@@ -54,6 +54,30 @@ body {
   display: none !important;
 }
 
+.mobile-text {
+  display: none !important;
+}
+
+.desktop-text {
+  display: inline !important;
+}
+
+@media (max-width: 580px) {
+  .mobile-text {
+    display: inline !important;
+  }
+  .desktop-text {
+    display: none !important;
+  }
+}
+
+/* Touch target & scrolling ergonomics */
+@media (hover: none) and (pointer: coarse) {
+  button, label, input, select, a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
 @keyframes pulse {
   0%, 100% {
     transform: scale(1);
