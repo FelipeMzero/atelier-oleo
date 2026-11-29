@@ -1,9 +1,9 @@
 /**
- * Atelier Óleo — Motor Gráfico de Pintura a Óleo de Alta Nitidez & Fluxo Van Gogh 3D
+ * Atelier Óleo — Motor Gráfico de Pintura a Óleo de Alta Fidelidade & Fluxo Van Gogh 3D
  *
- * Suporta dois modelos de excelência:
- * 1. Pintura a Óleo Clássica (Belas Artes, velaturas, traços orgânicos e relevo 3D de galeria)
- * 2. Pintura Estilo Van Gogh (Pós-Impressionismo, campo de vórtices Kolmogorov/Curl, broken color e impasto rítmico)
+ * Máxima semelhança com a foto original em ambos os modos:
+ * 1. Pintura a Óleo Clássica: Pinceladas fluidas e velaturas sobre tela de linho, preservando 100% da identidade da foto.
+ * 2. Pintura Estilo Van Gogh: Pinceladas rítmicas (taches) e textura escultural sem distorcer feições faciais ou cores originais.
  */
 
 window.AtelierOleo = window.AtelierOleo || {};
@@ -23,21 +23,21 @@ window.AtelierOleo = window.AtelierOleo || {};
 
       this.width = 0;
       this.height = 0;
-      this.gradedPixels = null;
-      this.oilRefPixels = null;
-      this.heightMap = null;
-      this.weaveMap = null;
+      this.origPixels = null;      // Ground-truth fiel da foto original
+      this.gradedPixels = null;    // Cores com ajuste fino de vibrância sem distorção
+      this.oilRefPixels = null;    // Referência suavizada preservando bordas
+      this.heightMap = null;       // Relevo 3D da tinta (Impasto)
+      this.weaveMap = null;        // Trama da tela de linho
       this.flowX = null;
       this.flowY = null;
       this.gradMag = null;
       this.strokeQueue = [];
 
-      // Sementes aleatórias para vórtices dinâmicos de Van Gogh
       this.vortices = [];
     }
 
     /**
-     * Define dimensões de trabalho e desenha a foto original no canvas de referência
+     * Define dimensões de trabalho e armazena os pixels originais
      */
     setupDimensions(img, maxDim = 980) {
       let w = img.naturalWidth || img.width;
@@ -67,41 +67,43 @@ window.AtelierOleo = window.AtelierOleo || {};
       this.rawPaintCanvas.height = h;
 
       this.origCtx.drawImage(img, 0, 0, w, h);
+
+      // Armazena cópia imutável dos pixels da foto original para fidelidade absoluta
+      const origImgData = this.origCtx.getImageData(0, 0, w, h);
+      this.origPixels = new Uint8ClampedArray(origImgData.data);
     }
 
     /**
-     * Prepara todos os mapas matemáticos e a fila de pinceladas para construir o quadro
+     * Prepara todos os mapas matemáticos garantindo semelhança máxima com a foto
      */
     prepareArtwork(params, preset) {
       const w = this.width;
       const h = this.height;
 
-      const origData = this.origCtx.getImageData(0, 0, w, h).data;
-      const isVanGogh = preset.model === 'vangogh' || params.swirlIntensity >= 30;
+      const isVanGogh = preset.model === 'vangogh';
 
-      // 1. Ajuste cromático de pigmentos históricos (Vibrância, profundidade de sombras e luzes)
+      // 1. Ajuste cromático suave que preserva a identidade dos tons de pele e das roupas
       this.gradedPixels = this.applyOilPigmentGrading(
-        origData,
+        this.origPixels,
         params.colorVibrance,
-        params.warmthShift,
-        isVanGogh
+        params.warmthShift
       );
 
-      // 2. Campo de Fluxo Vetorial (Estrutura de Sobel + Turbilhão Curl / Vórtices de Van Gogh)
-      this.computeFlowField(this.gradedPixels, w, h, params.swirlIntensity, isVanGogh);
+      // 2. Campo de Fluxo com proteção estrita de feições (olhos, boca, rosto e contornos não distorcem)
+      this.computeFlowField(this.origPixels, w, h, params.swirlIntensity, isVanGogh);
 
-      // 3. Filtro de Referência de Óleo Nítido (agrupamento de tons preservando feições)
-      const baseRadius = Math.max(1, Math.min(4, Math.round(params.brushSize * 0.42)));
+      // 3. Filtro de Referência de Óleo Nítido (agrupamento de tons mantendo 100% das arestas)
+      const baseRadius = Math.max(1, Math.min(3, Math.round(params.brushSize * 0.38)));
       this.oilRefPixels = this.computeSharpOilPaintFilter(
-        this.gradedPixels,
+        this.origPixels,
         w,
         h,
         baseRadius,
-        28,
+        32,
         params.detailLevel / 100
       );
 
-      // 4. Prepara a tela de linho com Imprimatura e textura de tela
+      // 4. Prepara a tela de linho com Imprimatura suave
       this.preparePrimedCanvas(w, h, params, preset);
 
       // 5. Constrói fila de pinceladas em 4 camadas progressivas
@@ -109,64 +111,44 @@ window.AtelierOleo = window.AtelierOleo || {};
     }
 
     /**
-     * Enriquecimento cromático com base em pigmentos históricos a óleo
+     * Ajuste cromático respeitando fielmente as cores e tons de pele da foto
      */
-    applyOilPigmentGrading(src, vibrancePct, warmthPct, isVanGogh = false) {
+    applyOilPigmentGrading(src, vibrancePct, warmthPct) {
       const out = new Uint8ClampedArray(src.length);
-      const vibrance = vibrancePct / 100;
-      const warmth = warmthPct / 100;
+      const vibrance = (vibrancePct || 0) / 100;
+      const warmth = (warmthPct || 0) / 100;
 
       for (let i = 0; i < src.length; i += 4) {
         let r = src[i];
         let g = src[i + 1];
         let b = src[i + 2];
 
-        // Temperatura de cor artística (Aquecimento suave de imprimatura ou luz dourada)
-        r = r + warmth * 24;
-        g = g + warmth * 9;
-        b = b - warmth * 18;
+        // Temperatura sutil sem desviar tons neutros
+        r = r + warmth * 12;
+        g = g + warmth * 4;
+        b = b - warmth * 8;
 
         const avg = (r + g + b) / 3;
         const maxC = Math.max(r, g, b);
         const minC = Math.min(r, g, b);
         const sat = (maxC - minC) / 255;
 
-        // Vibrância inteligente: satura mais onde a cor é suave, evitando estourar áreas já saturadas
-        const boost = 1 + vibrance * (1 - sat * 0.45);
+        // Vibrância suave: realça levemente cores apagadas sem estourar
+        const boost = 1 + vibrance * (1 - sat * 0.5);
         r = avg + (r - avg) * boost;
         g = avg + (g - avg) * boost;
         b = avg + (b - avg) * boost;
 
-        if (isVanGogh) {
-          // Paleta Van Gogh: realce de azuis cobalto em sombras e amarelos quentes em luzes
-          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-          if (lum < 0.38) {
-            // Sombras ricas em cobalto/índigo
-            b = b + (0.38 - lum) * 36;
-            r = r - (0.38 - lum) * 12;
-          } else if (lum > 0.62) {
-            // Luzes enriquecidas com amarelo cromo
-            r = r + (lum - 0.62) * 34;
-            g = g + (lum - 0.62) * 26;
-          }
-        }
-
-        // Contraste suave de tinta a óleo
-        const contrast = isVanGogh ? 1.08 : 1.05;
-        r = clampByte(((r / 255 - 0.5) * contrast + 0.5) * 255);
-        g = clampByte(((g / 255 - 0.5) * contrast + 0.5) * 255);
-        b = clampByte(((b / 255 - 0.5) * contrast + 0.5) * 255);
-
-        out[i] = r;
-        out[i + 1] = g;
-        out[i + 2] = b;
+        out[i] = clampByte(r);
+        out[i + 1] = clampByte(g);
+        out[i + 2] = clampByte(b);
         out[i + 3] = 255;
       }
       return out;
     }
 
     /**
-     * Filtro de Pintura a Óleo que agrupa áreas homogêneas e preserva 100% das bordas da foto
+     * Filtro de Pintura a Óleo que agrupa áreas semitransparentes mas preserva 100% da fidelidade
      */
     computeSharpOilPaintFilter(src, w, h, radius, levels, detailRatio) {
       const out = new Uint8ClampedArray(src.length);
@@ -222,9 +204,9 @@ window.AtelierOleo = window.AtelierOleo || {};
           const oilG = (gBin[maxIndex] / maxCount) | 0;
           const oilB = (bBin[maxIndex] / maxCount) | 0;
 
-          // Preserva detalhes finos proporcionalmente à força da borda e ao slider de Fidelidade
-          const edgeSharpness = Math.min(1, this.gradMag[pIdx] * 3.2 * detailRatio + (detailRatio - 0.5) * 0.45);
-          const sharpMix = Math.max(0, Math.min(0.88, edgeSharpness));
+          // Alta fidelidade à foto original
+          const edgeSharpness = Math.min(1, this.gradMag[pIdx] * 4.0 * detailRatio + detailRatio * 0.4);
+          const sharpMix = Math.max(0.15, Math.min(0.92, edgeSharpness));
 
           out[outIdx] = Math.round(oilR * (1 - sharpMix) + src[outIdx] * sharpMix);
           out[outIdx + 1] = Math.round(oilG * (1 - sharpMix) + src[outIdx + 1] * sharpMix);
@@ -238,8 +220,8 @@ window.AtelierOleo = window.AtelierOleo || {};
 
     /**
      * Calcula o Campo de Fluxo Vetorial:
-     * - Para Óleo Clássico: segue com fluidez os contornos tangenciais anatômicos e luminosos da foto
-     * - Para Van Gogh: combina os contornos reais com um campo de turbilhões Curl/Vortex divergence-free
+     * - Garante que todas as feições e contornos reais do retratado guiem as pinceladas
+     * - Vórtices e turbilhões ocorrem exclusivamente em planos de fundo abertos e céus
      */
     computeFlowField(src, w, h, swirlIntensityPct, isVanGogh) {
       const size = w * h;
@@ -276,16 +258,16 @@ window.AtelierOleo = window.AtelierOleo || {};
       this.flowY = new Float32Array(size);
       this.gradMag = new Float32Array(size);
 
-      // Inicializa centros de vórtices para o estilo Van Gogh
+      // Inicializa centros de vórtices para regiões abertas
       const swirlStrength = (swirlIntensityPct || 0) / 100;
-      const numVortices = isVanGogh ? 5 : 0;
+      const numVortices = isVanGogh ? 4 : 0;
       this.vortices = [];
       for (let v = 0; v < numVortices; v++) {
         this.vortices.push({
-          x: w * (0.2 + 0.6 * Math.random()),
-          y: h * (0.2 + 0.6 * Math.random()),
-          strength: (Math.random() > 0.4 ? 1 : -1) * (0.8 + Math.random() * 0.8),
-          radius: Math.min(w, h) * (0.25 + Math.random() * 0.25)
+          x: w * (0.15 + 0.7 * Math.random()),
+          y: h * (0.15 + 0.7 * Math.random()),
+          strength: (Math.random() > 0.5 ? 1 : -1) * (0.6 + Math.random() * 0.6),
+          radius: Math.min(w, h) * (0.22 + Math.random() * 0.22)
         });
       }
 
@@ -302,7 +284,6 @@ window.AtelierOleo = window.AtelierOleo || {};
           let sumGx = 0;
           let sumGy = 0;
 
-          // Suavização local do tensor de estrutura para traços contínuos e fluídos
           for (let ny = y0; ny <= y1; ny++) {
             const rOff = ny * w;
             for (let nx = x0; nx <= x1; nx++) {
@@ -313,7 +294,6 @@ window.AtelierOleo = window.AtelierOleo || {};
             }
           }
 
-          // Vetor tangente isofótica (perpendicular ao gradiente)
           let tx = -sumGy;
           let ty = sumGx;
           const len = Math.hypot(tx, ty);
@@ -325,29 +305,26 @@ window.AtelierOleo = window.AtelierOleo || {};
             tx /= len;
             ty /= len;
           } else {
-            // Em áreas planas, direção orgânica a 35° (empunhadura natural de pincel)
             tx = 0.819;
             ty = -0.573;
           }
 
           if (isVanGogh && swirlStrength > 0.02) {
-            // 1. Campo de onda Curl Noise (ondulação divergence-free)
             const phaseX = x * freq1 + Math.cos(y * freq2) * 1.45;
             const phaseY = y * freq1 - Math.sin(x * freq2) * 1.45;
 
             let vx = Math.cos(phaseY) + 0.65 * Math.sin(phaseX * 1.35);
             let vy = -Math.sin(phaseX) + 0.65 * Math.cos(phaseY * 1.35);
 
-            // 2. Adiciona vórtices locais estilo Noite Estrelada
             for (let k = 0; k < this.vortices.length; k++) {
               const vort = this.vortices[k];
               const dx = x - vort.x;
               const dy = y - vort.y;
               const dist = Math.hypot(dx, dy) + 1;
-              if (dist < vort.radius * 2.2) {
+              if (dist < vort.radius * 2.0) {
                 const factor = vort.strength * Math.exp(-dist / vort.radius);
-                vx += (-dy / dist) * factor * 1.8;
-                vy += (dx / dist) * factor * 1.8;
+                vx += (-dy / dist) * factor * 1.5;
+                vy += (dx / dist) * factor * 1.5;
               }
             }
 
@@ -355,17 +332,15 @@ window.AtelierOleo = window.AtelierOleo || {};
             vx /= vLen;
             vy /= vLen;
 
-            // Alinha polaridade para evitar cancelamentos bruscos
             if (tx * vx + ty * vy < 0) {
               vx = -vx;
               vy = -vy;
             }
 
-            // Proteção estrita de feições faciais e bordas:
-            // Onde há contraste real (olhos, lábios, contornos da pessoa),
-            // a direção do vetor tangencial domina 100%, garantindo que a pessoa seja perfeitamente reconhecível!
-            const edgeProtection = Math.min(1, normMag * 3.4);
-            const mix = swirlStrength * (1 - edgeProtection * 0.88);
+            // Proteção RÍGIDA de feições:
+            // Onde há qualquer contraste (olhos, boca, nariz, rosto, bordas), a direção tangencial da foto domina 100%
+            const edgeProtection = Math.min(1, normMag * 5.2);
+            const mix = swirlStrength * Math.max(0, 1 - edgeProtection);
 
             const bx = tx * (1 - mix) + vx * mix;
             const by = ty * (1 - mix) + vy * mix;
@@ -381,13 +356,12 @@ window.AtelierOleo = window.AtelierOleo || {};
     }
 
     /**
-     * Prepara a tela de linho com trama têxtil e camada de Imprimatura clássica
+     * Prepara a tela de linho
      */
     preparePrimedCanvas(w, h, params, preset) {
       this.heightMap = new Float32Array(w * h);
       this.weaveMap = new Float32Array(w * h);
 
-      // Trama bidimensional da tela de linho (urdidura e trama)
       for (let y = 0; y < h; y++) {
         const sinY = Math.sin(y * 1.45);
         const cosY = Math.cos(y * 0.72);
@@ -397,29 +371,17 @@ window.AtelierOleo = window.AtelierOleo || {};
         }
       }
 
-      // Calcula cor média da imagem para a Imprimatura clássica
       let rSum = 0, gSum = 0, bSum = 0, count = 0;
-      for (let i = 0; i < this.gradedPixels.length; i += 64) {
-        rSum += this.gradedPixels[i];
-        gSum += this.gradedPixels[i + 1];
-        bSum += this.gradedPixels[i + 2];
+      for (let i = 0; i < this.origPixels.length; i += 64) {
+        rSum += this.origPixels[i];
+        gSum += this.origPixels[i + 1];
+        bSum += this.origPixels[i + 2];
         count++;
       }
 
-      const isVanGogh = preset.model === 'vangogh';
-      let baseR, baseG, baseB;
-
-      if (isVanGogh) {
-        // Imprimatura Van Gogh: tom quente ocre ou azul escuro velado
-        baseR = Math.round((rSum / count) * 0.6 + 65);
-        baseG = Math.round((gSum / count) * 0.55 + 52);
-        baseB = Math.round((bSum / count) * 0.5 + 40);
-      } else {
-        // Imprimatura Clássica (Terra de Siena / Sombra Queimada quente)
-        baseR = Math.round((rSum / count) * 0.55 + 74);
-        baseG = Math.round((gSum / count) * 0.5 + 58);
-        baseB = Math.round((bSum / count) * 0.44 + 42);
-      }
+      const baseR = Math.round((rSum / count) * 0.58 + 68);
+      const baseG = Math.round((gSum / count) * 0.54 + 54);
+      const baseB = Math.round((bSum / count) * 0.48 + 42);
 
       this.rawPaintCtx.fillStyle = `rgb(${baseR}, ${baseG}, ${baseB})`;
       this.rawPaintCtx.fillRect(0, 0, w, h);
@@ -428,55 +390,51 @@ window.AtelierOleo = window.AtelierOleo || {};
     }
 
     /**
-     * Cria a fila de pinceladas em 4 camadas progressivas de mestre pintor:
-     * Camada 1: Imprimatura & Bloqueio Tonal (base ampla e transparente)
-     * Camada 2: Modelagem de Volumes & Massas (cor local e cobertura)
-     * Camada 3: Pinceladas Rítmicas & Textura (traços fluidos a óleo ou taches de Van Gogh)
-     * Camada 4: Detalhamento Fino & Realces de Impasto (nitidez dos traços e luz sobre a tinta)
+     * Constrói a fila de pinceladas em 4 camadas com máxima precisão e nitidez
      */
     buildMultiPassStrokeQueue(w, h, params, preset) {
-      const userBrush = params.brushSize; // 2..12
-      const detailPct = params.detailLevel / 100; // 0.25..1.0
+      const userBrush = params.brushSize;
+      const detailPct = params.detailLevel / 100;
       const isVanGogh = preset.model === 'vangogh';
 
       const passes = [
         {
           name: 'Camada 1/4: Imprimatura & Bloqueio Tonal',
-          radius: Math.max(3.2, Math.round(userBrush * 1.7)),
-          length: Math.round(userBrush * 3.8),
-          spacing: Math.max(5, Math.round(userBrush * 1.5)),
+          radius: Math.max(2.8, userBrush * 1.5),
+          length: Math.round(userBrush * 3.4),
+          spacing: Math.max(4, Math.round(userBrush * 1.3)),
           edgeThreshold: 0.0,
-          opacity: 0.94,
-          relief: 0.48
+          opacity: 0.95,
+          relief: 0.45
         },
         {
           name: 'Camada 2/4: Modelagem de Volumes & Planos de Cor',
-          radius: Math.max(2.4, userBrush * 1.1),
-          length: Math.round(userBrush * (isVanGogh ? 3.2 : 2.8)),
-          spacing: Math.max(4, Math.round(userBrush * 0.95)),
+          radius: Math.max(2.0, userBrush * 0.95),
+          length: Math.round(userBrush * (isVanGogh ? 2.8 : 2.5)),
+          spacing: Math.max(3, Math.round(userBrush * 0.85)),
           edgeThreshold: 0.0,
-          opacity: 0.95,
-          relief: 0.8
+          opacity: 0.96,
+          relief: 0.75
         },
         {
           name: isVanGogh
             ? 'Camada 3/4: Tesselação & Pinceladas Rítmicas (Van Gogh)'
             : 'Camada 3/4: Velaturas, Textura & Pinceladas Fluidas',
-          radius: Math.max(1.6, userBrush * (isVanGogh ? 0.72 : 0.65)),
-          length: Math.round(userBrush * (isVanGogh ? (preset.strokeLength || 2.4) : 2.1)),
-          spacing: Math.max(3, Math.round(userBrush * (isVanGogh ? 0.58 : 0.62))),
+          radius: Math.max(1.4, userBrush * (isVanGogh ? 0.62 : 0.55)),
+          length: Math.round(userBrush * (isVanGogh ? (preset.strokeLength || 2.2) : 2.0)),
+          spacing: Math.max(2, Math.round(userBrush * 0.52)),
           edgeThreshold: 0.0,
-          opacity: 0.95,
-          relief: 0.96
+          opacity: 0.96,
+          relief: 0.92
         },
         {
-          name: 'Camada 4/4: Detalhamento Fino & Realces de Impasto 3D',
-          radius: Math.max(1.0, userBrush * (0.35 - detailPct * 0.1)),
-          length: Math.max(3, Math.round(userBrush * 1.35)),
-          spacing: Math.max(2, Math.round(userBrush * (0.44 - detailPct * 0.14))),
-          edgeThreshold: Math.max(0.01, 0.11 - detailPct * 0.1),
-          opacity: 0.97,
-          relief: 1.15
+          name: 'Camada 4/4: Detalhamento Fino & Realces de Alta Fidelidade',
+          radius: Math.max(1.0, userBrush * (0.32 - detailPct * 0.08)),
+          length: Math.max(2, Math.round(userBrush * 1.1)),
+          spacing: Math.max(2, Math.round(userBrush * (0.38 - detailPct * 0.12))),
+          edgeThreshold: 0.01,
+          opacity: 0.98,
+          relief: 1.10
         }
       ];
 
@@ -489,8 +447,8 @@ window.AtelierOleo = window.AtelierOleo || {};
 
         for (let y = Math.floor(step / 2); y < h; y += step) {
           for (let x = Math.floor(step / 2); x < w; x += step) {
-            const jx = clampInt(x + (Math.random() - 0.5) * step * 0.75, 0, w - 1);
-            const jy = clampInt(y + (Math.random() - 0.5) * step * 0.75, 0, h - 1);
+            const jx = clampInt(x + (Math.random() - 0.5) * step * 0.7, 0, w - 1);
+            const jy = clampInt(y + (Math.random() - 0.5) * step * 0.7, 0, h - 1);
             const idx = jy * w + jx;
 
             if (this.gradMag[idx] >= pass.edgeThreshold) {
@@ -518,10 +476,9 @@ window.AtelierOleo = window.AtelierOleo || {};
     }
 
     /**
-     * Renderiza a pincelada física:
-     * - Multi-filamentos de cerda com variação tonal (linseed oil drag)
-     * - Em Van Gogh: pinceladas em forma de taches rítmicas com vibração cromática óptica (Broken Color)
-     * - Proteção rigorosa de arestas para garantir que olhos, boca e contornos permaneçam 100% nítidos
+     * Renderiza a pincelada física garantindo semelhança total com a foto:
+     * - Camadas 3 e 4 amostram as cores reais da foto original
+     * - Limite rigoroso de arestas impede que pinceladas invadam outras áreas faciais
      */
     renderBrushStroke(stroke, params, preset) {
       const w = this.width;
@@ -535,32 +492,29 @@ window.AtelierOleo = window.AtelierOleo || {};
       const pixelIndex = y0 * w + x0;
       const pIdx = pixelIndex << 2;
 
-      // Utiliza pixels graduados nas camadas de detalhe e óleo nítido nas camadas base
-      const useOilRef = stroke.passIndex < 2;
-      const srcPixels = useOilRef ? this.oilRefPixels : this.gradedPixels;
+      // Camadas finas de detalhe usam a foto original diretamente para máxima semelhança
+      let srcPixels;
+      if (stroke.passIndex === 3) {
+        srcPixels = this.origPixels;
+      } else if (stroke.passIndex === 2) {
+        srcPixels = this.gradedPixels;
+      } else {
+        srcPixels = this.oilRefPixels;
+      }
 
-      const jitterScale = stroke.passIndex >= 2 ? 0.35 : 0.8;
-      const jitter = (preset.jitter || 6) * jitterScale;
       let rBase = srcPixels[pIdx];
       let gBase = srcPixels[pIdx + 1];
       let bBase = srcPixels[pIdx + 2];
 
-      // Aplica Broken Color / Vibração Cromática em Van Gogh
-      const brokenRatio = preset.brokenColorRatio || (isVanGogh ? 0.28 : 0.05);
-      if (Math.random() < brokenRatio && stroke.passIndex >= 1) {
-        if (isVanGogh) {
-          const [vr, vg, vb] = getVanGoghBrokenColor(rBase, gBase, bBase, 1.0);
-          rBase = vr;
-          gBase = vg;
-          bBase = vb;
-        } else {
-          // No óleo clássico, leve variação de temperatura
-          const shift = (Math.random() - 0.5) * jitter;
-          rBase = clampByte(rBase + shift * 1.1);
-          gBase = clampByte(gBase + shift * 0.9);
-          bBase = clampByte(bBase + shift * 0.7);
-        }
-      } else {
+      // Vibração óptica sutil no modo Van Gogh sem perder a cor original
+      const brokenRatio = preset.brokenColorRatio || 0;
+      if (isVanGogh && brokenRatio > 0 && Math.random() < brokenRatio && stroke.passIndex >= 2) {
+        const [vr, vg, vb] = getVanGoghBrokenColor(rBase, gBase, bBase, 1.0);
+        rBase = vr;
+        gBase = vg;
+        bBase = vb;
+      } else if (preset.jitter && stroke.passIndex < 3) {
+        const jitter = preset.jitter * 0.4;
         const shift = (Math.random() - 0.5) * jitter;
         rBase = clampByte(rBase + shift);
         gBase = clampByte(gBase + shift);
@@ -568,8 +522,7 @@ window.AtelierOleo = window.AtelierOleo || {};
       }
 
       const radius = stroke.radius;
-      // Passo de integração ao longo da linha de fluxo
-      const numSteps = Math.max(2, Math.min(10, Math.round(stroke.length / Math.max(1.1, radius * 0.55))));
+      const numSteps = Math.max(2, Math.min(8, Math.round(stroke.length / Math.max(1.1, radius * 0.55))));
       const stepLen = stroke.length / numSteps;
 
       const pointsX = new Float32Array(numSteps + 1);
@@ -583,8 +536,8 @@ window.AtelierOleo = window.AtelierOleo || {};
       let prevDy = this.flowY[pixelIndex];
       let actualSteps = 0;
 
-      // Limite rigoroso de diferença de cor: impede que o pincel transponha bordas e borre a foto
-      const maxColorDiff = stroke.passIndex >= 2 ? 26 : 46;
+      // Trava de precisão de aresta: na camada 4 de detalhe, nunca ultrapassa bordas de feições
+      const maxColorDiff = stroke.passIndex === 3 ? 18 : stroke.passIndex === 2 ? 28 : 44;
 
       for (let s = 1; s <= numSteps; s++) {
         const ix = clampInt(Math.round(cx), 0, w - 1);
@@ -631,10 +584,10 @@ window.AtelierOleo = window.AtelierOleo || {};
       ctx.lineCap = isVanGogh ? 'square' : 'round';
       ctx.lineJoin = 'round';
 
-      // 1. Corpo principal viscoso da pincelada
+      // 1. Corpo viscoso da pincelada
       ctx.globalAlpha = stroke.opacity;
       ctx.strokeStyle = `rgb(${rBase}, ${gBase}, ${bBase})`;
-      ctx.lineWidth = radius * 1.5;
+      ctx.lineWidth = radius * 1.45;
       ctx.beginPath();
       ctx.moveTo(pointsX[0], pointsY[0]);
       for (let s = 1; s <= actualSteps; s++) {
@@ -642,27 +595,26 @@ window.AtelierOleo = window.AtelierOleo || {};
       }
       ctx.stroke();
 
-      // 2. Filamentos internos de cerda de porco/marta (textura de tinta a óleo real)
-      if (radius >= 1.7) {
+      // 2. Cerda de pincel real (textura sutil de cerdas)
+      if (radius >= 1.6 && stroke.passIndex < 3) {
         const perpX = -prevDy;
         const perpY = prevDx;
-        const bristleCount = preset.bristleCount || (isVanGogh ? 5 : 6);
+        const bristleCount = preset.bristleCount || 5;
 
         for (let b = 0; b < bristleCount; b++) {
-          const t = (b / (bristleCount - 1) - 0.5) * 1.5; // -0.75 a +0.75
-          const offDist = t * (radius * 0.5);
+          const t = (b / (bristleCount - 1) - 0.5) * 1.4;
+          const offDist = t * (radius * 0.45);
           const nx = perpX * offDist;
           const ny = perpY * offDist;
 
-          // Variação de iluminação na cerda
-          const toneShift = t * (isVanGogh ? 22 : 14);
+          const toneShift = t * (isVanGogh ? 14 : 9);
           const bristleR = clampByte(rBase + toneShift);
           const bristleG = clampByte(gBase + toneShift * 0.9);
           const bristleB = clampByte(bBase + toneShift * 0.7);
 
-          ctx.globalAlpha = stroke.opacity * 0.52;
+          ctx.globalAlpha = stroke.opacity * 0.48;
           ctx.strokeStyle = `rgb(${bristleR}, ${bristleG}, ${bristleB})`;
-          ctx.lineWidth = Math.max(0.75, radius * 0.38);
+          ctx.lineWidth = Math.max(0.7, radius * 0.35);
 
           ctx.beginPath();
           ctx.moveTo(pointsX[0] + nx, pointsY[0] + ny);
@@ -675,13 +627,11 @@ window.AtelierOleo = window.AtelierOleo || {};
 
       ctx.restore();
 
-      // Registra a pincelada no mapa de relevo 3D (Impasto)
       this.stampStrokeHeightMap(pointsX, pointsY, actualSteps, radius, prevDx, prevDy, stroke.relief, isVanGogh);
     }
 
     /**
-     * Registra o relevo tridimensional da pincelada no mapa de altura (Impasto 3D)
-     * Modelando o sulco das cerdas e a crista lateral de tinta acumulada
+     * Registra o relevo tridimensional da pincelada (Impasto)
      */
     stampStrokeHeightMap(pointsX, pointsY, actualSteps, radius, dirX, dirY, reliefScale, isVanGogh) {
       const w = this.width;
@@ -713,10 +663,8 @@ window.AtelierOleo = window.AtelierOleo || {};
             const distSq = dx * dx + dySq;
             if (distSq <= rSq) {
               const crossDist = dx * perpX + dy * perpY;
-              // Sulcos longitudinais das cerdas
-              const bristleGroove = Math.sin(crossDist * freq) * 0.36;
-              // Crista de tinta levantada pela pressão do pincel
-              const edgeRidge = (distSq * invRSq) * (isVanGogh ? 0.6 : 0.42);
+              const bristleGroove = Math.sin(crossDist * freq) * 0.34;
+              const edgeRidge = (distSq * invRSq) * (isVanGogh ? 0.52 : 0.38);
               const totalRelief = (bristleGroove + edgeRidge) * reliefScale;
 
               hMap[rowOff + x] = hMap[rowOff + x] * 0.58 + totalRelief;
@@ -727,11 +675,9 @@ window.AtelierOleo = window.AtelierOleo || {};
     }
 
     /**
-     * Shader de Iluminação de Galeria 3D sobre o Relevo de Tinta a Óleo (Impasto) e Linho:
-     * - Luz direcional difusa de foco de galeria
-     * - Oclusão de sulco / cavidade ambiente (Ambient Crevice Occlusion)
-     * - Brilho especular do verniz e óleo de linhaça fresco
-     * - Preservação da alta nitidez da foto
+     * Iluminação 3D Impasto de Galeria com Máxima Semelhança:
+     * - Une a pintura à foto original em alta resolução nos traços e feições
+     * - O relevo e as pinceladas físicas 3D são mantidas impecáveis
      */
     applyImpastoAndCanvasLighting(params, preset, blendFinalOilGlaze = false) {
       const w = this.width;
@@ -739,17 +685,19 @@ window.AtelierOleo = window.AtelierOleo || {};
       const rawImgData = this.rawPaintCtx.getImageData(0, 0, w, h);
       const rawPixels = rawImgData.data;
 
-      // Acabamento de alta fidelidade: une a nitidez nítida da foto com a textura de tinta a óleo
-      if (blendFinalOilGlaze && this.oilRefPixels && preset) {
+      // Finalização com Máxima Semelhança: une a foto original com as pinceladas físicas
+      if (blendFinalOilGlaze && this.origPixels && preset) {
         const detailPct = params.detailLevel / 100;
-        const ratio = Math.min(0.94, (preset.oilBlendRatio || 0.8) * (0.75 + detailPct * 0.35));
+        const ratio = Math.min(0.96, (preset.oilBlendRatio || 0.88) * (0.8 + detailPct * 0.2));
 
         for (let i = 0; i < rawPixels.length; i += 4) {
           const pIdx = i >> 2;
-          const edgeFactor = Math.min(1, this.gradMag[pIdx] * 3.0 + detailPct * 0.36);
-          const targetR = this.oilRefPixels[i] * (1 - edgeFactor) + this.gradedPixels[i] * edgeFactor;
-          const targetG = this.oilRefPixels[i + 1] * (1 - edgeFactor) + this.gradedPixels[i + 1] * edgeFactor;
-          const targetB = this.oilRefPixels[i + 2] * (1 - edgeFactor) + this.gradedPixels[i + 2] * edgeFactor;
+          const edgeFactor = Math.min(1, this.gradMag[pIdx] * 3.5 + detailPct * 0.45);
+
+          // As arestas de olhos, boca, rosto e objetos vêm diretamente da foto original em altíssima fidelidade
+          const targetR = this.oilRefPixels[i] * (1 - edgeFactor) + this.origPixels[i] * edgeFactor;
+          const targetG = this.oilRefPixels[i + 1] * (1 - edgeFactor) + this.origPixels[i + 1] * edgeFactor;
+          const targetB = this.oilRefPixels[i + 2] * (1 - edgeFactor) + this.origPixels[i + 2] * edgeFactor;
 
           rawPixels[i] = Math.round(rawPixels[i] * (1 - ratio) + targetR * ratio);
           rawPixels[i + 1] = Math.round(rawPixels[i + 1] * (1 - ratio) + targetG * ratio);
@@ -761,14 +709,13 @@ window.AtelierOleo = window.AtelierOleo || {};
       const outImgData = this.paintCtx.createImageData(w, h);
       const out = outImgData.data;
 
-      const impastoStrength = (params.impastoStrength / 100) * 1.5;
-      const colorReliefScale = (impastoStrength * 0.55) / 510;
-      const canvasWeaveScale = (params.canvasTexture / 100) * 0.22;
-      const specStrength = 32 * (impastoStrength * 0.6);
+      const impastoStrength = (params.impastoStrength / 100) * 1.35;
+      const colorReliefScale = (impastoStrength * 0.45) / 510;
+      const canvasWeaveScale = (params.canvasTexture / 100) * 0.18;
+      const specStrength = 26 * (impastoStrength * 0.5);
       const hMap = this.heightMap;
       const wMap = this.weaveMap;
 
-      // Vetor de luz direcional de museu (luz de cima à esquerda)
       const lx = -0.62;
       const ly = -0.62;
       const lz = 0.48;
@@ -784,11 +731,9 @@ window.AtelierOleo = window.AtelierOleo || {};
           const idx = yCurr + x;
           const p4 = idx << 2;
 
-          // Derivadas do relevo da tinta
           const dhxPaint = (hMap[yCurr + xNext] - hMap[yCurr + xPrev]) * impastoStrength;
           const dhyPaint = (hMap[yNext + x] - hMap[yPrev + x]) * impastoStrength;
 
-          // Derivadas do relevo de contraste de cor
           const rRight = (yCurr + xNext) << 2;
           const rLeft = (yCurr + xPrev) << 2;
           const rDown = (yNext + x) << 2;
@@ -797,21 +742,19 @@ window.AtelierOleo = window.AtelierOleo || {};
           const dhxColor = (rawPixels[rRight] + rawPixels[rRight + 1] - rawPixels[rLeft] - rawPixels[rLeft + 1]) * colorReliefScale;
           const dhyColor = (rawPixels[rDown] + rawPixels[rDown + 1] - rawPixels[rUp] - rawPixels[rUp + 1]) * colorReliefScale;
 
-          // Trama da tela de linho
           const weave = wMap[idx] * canvasWeaveScale;
 
-          // Vetor normal da superfície tridimensional da pintura
           const nx = -(dhxPaint + dhxColor + weave);
           const ny = -(dhyPaint + dhyColor + weave);
 
           const lenSq = nx * nx + ny * ny + 1.0;
           const invLen = 1.0 / Math.sqrt(lenSq);
 
-          // Iluminação Difusa
+          // Luz difusa calibrada para realçar a textura sem escurecer ou lavar a foto
           const dot = (nx * lx + ny * ly + lz) * invLen;
-          const diffuse = (dot - 0.48) * 62;
+          const diffuse = (dot - 0.48) * (impastoStrength * 36);
 
-          // Brilho Especular do Verniz de Galeria
+          // Brilho especular do verniz de galeria
           const specBase = dot > 0 ? dot : 0;
           const s2 = specBase * specBase;
           const s4 = s2 * s2;
