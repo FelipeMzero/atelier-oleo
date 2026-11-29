@@ -402,7 +402,7 @@ window.AtelierOleo = window.AtelierOleo || {};
           name: 'Camada 1/4: Imprimatura & Bloqueio Tonal',
           radius: Math.max(2.8, userBrush * 1.5),
           length: Math.round(userBrush * 3.4),
-          spacing: Math.max(4, Math.round(userBrush * 1.3)),
+          spacing: Math.max(5, Math.round(userBrush * 1.35)),
           edgeThreshold: 0.0,
           opacity: 0.95,
           relief: 0.45
@@ -411,7 +411,7 @@ window.AtelierOleo = window.AtelierOleo || {};
           name: 'Camada 2/4: Modelagem de Volumes & Planos de Cor',
           radius: Math.max(2.0, userBrush * 0.95),
           length: Math.round(userBrush * (isVanGogh ? 2.8 : 2.5)),
-          spacing: Math.max(3, Math.round(userBrush * 0.85)),
+          spacing: Math.max(4, Math.round(userBrush * 0.92)),
           edgeThreshold: 0.0,
           opacity: 0.96,
           relief: 0.75
@@ -420,19 +420,19 @@ window.AtelierOleo = window.AtelierOleo || {};
           name: isVanGogh
             ? 'Camada 3/4: Tesselação & Pinceladas Rítmicas (Van Gogh)'
             : 'Camada 3/4: Velaturas, Textura & Pinceladas Fluidas',
-          radius: Math.max(1.4, userBrush * (isVanGogh ? 0.62 : 0.55)),
+          radius: Math.max(1.5, userBrush * (isVanGogh ? 0.68 : 0.60)),
           length: Math.round(userBrush * (isVanGogh ? (preset.strokeLength || 2.2) : 2.0)),
-          spacing: Math.max(2, Math.round(userBrush * 0.52)),
+          spacing: Math.max(3, Math.round(userBrush * (isVanGogh ? 0.70 : 0.62))),
           edgeThreshold: 0.0,
           opacity: 0.96,
           relief: 0.92
         },
         {
           name: 'Camada 4/4: Detalhamento Fino & Realces de Alta Fidelidade',
-          radius: Math.max(1.0, userBrush * (0.32 - detailPct * 0.08)),
-          length: Math.max(2, Math.round(userBrush * 1.1)),
-          spacing: Math.max(2, Math.round(userBrush * (0.38 - detailPct * 0.12))),
-          edgeThreshold: 0.01,
+          radius: Math.max(1.1, userBrush * (0.36 - detailPct * 0.08)),
+          length: Math.max(2, Math.round(userBrush * 1.15)),
+          spacing: Math.max(3, Math.round(userBrush * (0.60 - detailPct * 0.12))),
+          edgeThreshold: 0.035,
           opacity: 0.98,
           relief: 1.10
         }

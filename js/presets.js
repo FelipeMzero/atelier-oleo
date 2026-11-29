@@ -138,100 +138,112 @@ window.AtelierOleo.STYLE_PRESETS = {
 window.AtelierOleo.STYLE_PRESETS.atelier = window.AtelierOleo.STYLE_PRESETS.oil_classic;
 window.AtelierOleo.STYLE_PRESETS.vangogh = window.AtelierOleo.STYLE_PRESETS.vangogh_starry;
 
-window.AtelierOleo.utils = {
-  clampByte(v) {
-    return v < 0 ? 0 : v > 255 ? 255 : v | 0;
-  },
+// ==========================================
+// FUNÇÕES UTILITÁRIAS PARA FÍSICA DE PINTURA
+// ==========================================
+function clampByte(v) {
+  return v < 0 ? 0 : v > 255 ? 255 : v | 0;
+}
 
-  clampInt(v, min, max) {
-    return v < min ? min : v > max ? max : v | 0;
-  },
+function clampInt(v, min, max) {
+  return v < min ? min : v > max ? max : v | 0;
+}
 
-  clampFloat(v, min, max) {
-    return v < min ? min : v > max ? max : v;
-  },
+function clampFloat(v, min, max) {
+  return v < min ? min : v > max ? max : v;
+}
 
-  shuffleArray(arr) {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = (Math.random() * (i + 1)) | 0;
-      const tmp = arr[i];
-      arr[i] = arr[j];
-      arr[j] = tmp;
-    }
-  },
-
-  /**
-   * Converte RGB para HSV
-   */
-  rgbToHsv(r, g, b) {
-    r /= 255;
-    g /= 255;
-    b /= 255;
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    const d = max - min;
-    let h = 0;
-    const s = max === 0 ? 0 : d / max;
-    const v = max;
-
-    if (max !== min) {
-      switch (max) {
-        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-        case g: h = (b - r) / d + 2; break;
-        case b: h = (r - g) / d + 4; break;
-      }
-      h /= 6;
-    }
-    return [h, s, v];
-  },
-
-  /**
-   * Converte HSV para RGB
-   */
-  hsvToRgb(h, s, v) {
-    let r, g, b;
-    const i = Math.floor(h * 6);
-    const f = h * 6 - i;
-    const p = v * (1 - s);
-    const q = v * (1 - f * s);
-    const t = v * (1 - (1 - f) * s);
-
-    switch (i % 6) {
-      case 0: r = v; g = t; b = p; break;
-      case 1: r = q; g = v; b = p; break;
-      case 2: r = p; g = v; b = t; break;
-      case 3: r = p; g = q; b = v; break;
-      case 4: r = t; g = p; b = v; break;
-      case 5: r = v; g = p; b = q; break;
-    }
-    return [
-      Math.round(r * 255),
-      Math.round(g * 255),
-      Math.round(b * 255)
-    ];
-  },
-
-  /**
-   * Gera uma vibração cromática óptica (Broken Color / Taches de Van Gogh)
-   * que preserva 100% da identidade da cor original e do tom da foto.
-   */
-  getVanGoghBrokenColor(r, g, b, intensity = 1.0) {
-    const [h, s, v] = this.rgbToHsv(r, g, b);
-    const tempNudge = (Math.random() - 0.5) * 12 * intensity;
-    const lumNudge = (Math.random() - 0.5) * 0.08 * intensity;
-    const satNudge = (Math.random() - 0.5) * 0.10 * intensity;
-
-    const newH = (h + (Math.random() - 0.5) * 0.025 * intensity + 1) % 1;
-    const newS = Math.min(1, Math.max(0, s + satNudge));
-    const newV = Math.min(1, Math.max(0, v + lumNudge));
-
-    const [vr, vg, vb] = this.hsvToRgb(newH, newS, newV);
-    const blend = 0.5;
-
-    return [
-      this.clampByte(Math.round(r * (1 - blend) + (vr + tempNudge) * blend)),
-      this.clampByte(Math.round(g * (1 - blend) + vg * blend)),
-      this.clampByte(Math.round(b * (1 - blend) + (vb - tempNudge * 0.7) * blend))
-    ];
+function shuffleArray(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
   }
+}
+
+/**
+ * Converte RGB para HSV
+ */
+function rgbToHsv(r, g, b) {
+  r /= 255;
+  g /= 255;
+  b /= 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  const s = max === 0 ? 0 : d / max;
+  const v = max;
+
+  if (max !== min) {
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h /= 6;
+  }
+  return [h, s, v];
+}
+
+/**
+ * Converte HSV para RGB
+ */
+function hsvToRgb(h, s, v) {
+  let r, g, b;
+  const i = Math.floor(h * 6);
+  const f = h * 6 - i;
+  const p = v * (1 - s);
+  const q = v * (1 - f * s);
+  const t = v * (1 - (1 - f) * s);
+
+  switch (i % 6) {
+    case 0: r = v; g = t; b = p; break;
+    case 1: r = q; g = v; b = p; break;
+    case 2: r = p; g = v; b = t; break;
+    case 3: r = p; g = q; b = v; break;
+    case 4: r = t; g = p; b = v; break;
+    case 5: r = v; g = p; b = q; break;
+  }
+  return [
+    Math.round(r * 255),
+    Math.round(g * 255),
+    Math.round(b * 255)
+  ];
+}
+
+/**
+ * Gera uma vibração cromática óptica (Broken Color / Taches de Van Gogh)
+ * que preserva 100% da identidade da cor original e do tom da foto.
+ * Totalmente seguro contra perdas de contexto de 'this'.
+ */
+function getVanGoghBrokenColor(r, g, b, intensity = 1.0) {
+  const [h, s, v] = rgbToHsv(r, g, b);
+  const tempNudge = (Math.random() - 0.5) * 10 * intensity;
+  const lumNudge = (Math.random() - 0.5) * 0.07 * intensity;
+  const satNudge = (Math.random() - 0.5) * 0.08 * intensity;
+
+  const newH = (h + (Math.random() - 0.5) * 0.02 * intensity + 1) % 1;
+  const newS = Math.min(1, Math.max(0, s + satNudge));
+  const newV = Math.min(1, Math.max(0, v + lumNudge));
+
+  const [vr, vg, vb] = hsvToRgb(newH, newS, newV);
+  const blend = 0.45;
+
+  return [
+    clampByte(Math.round(r * (1 - blend) + (vr + tempNudge) * blend)),
+    clampByte(Math.round(g * (1 - blend) + vg * blend)),
+    clampByte(Math.round(b * (1 - blend) + (vb - tempNudge * 0.7) * blend))
+  ];
+}
+
+window.AtelierOleo.utils = {
+  clampByte,
+  clampInt,
+  clampFloat,
+  shuffleArray,
+  rgbToHsv,
+  hsvToRgb,
+  getVanGoghBrokenColor
 };

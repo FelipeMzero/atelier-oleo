@@ -810,22 +810,32 @@
     const preset = getActivePresetObject();
 
     const speedMultiplier = Math.pow(2, params.paintSpeed - 1);
-    const baseBatch = Math.max(18, Math.round(total / 190));
+    const baseBatch = Math.max(28, Math.min(320, Math.round(total / 180)));
     const strokesThisFrame = Math.min(total - state.strokeIndex, baseBatch * speedMultiplier);
+
+    if (strokesThisFrame <= 0) {
+      completePainting();
+      return;
+    }
 
     let currentPassName = '';
 
-    for (let i = 0; i < strokesThisFrame; i++) {
-      const stroke = queue[state.strokeIndex++];
-      currentPassName = stroke.passName;
-      engine.renderBrushStroke(stroke, params, preset);
-      state.totalStrokesRendered++;
+    try {
+      for (let i = 0; i < strokesThisFrame; i++) {
+        const stroke = queue[state.strokeIndex++];
+        if (!stroke) break;
+        currentPassName = stroke.passName;
+        engine.renderBrushStroke(stroke, params, preset);
+        state.totalStrokesRendered++;
+      }
+    } catch (strokeErr) {
+      console.warn('Recuperando de erro na pincelada:', strokeErr);
     }
 
-    // Otimização para dispositivos móveis: atualiza iluminação 3D com cadência suave
+    // Otimização de performance: atualiza iluminação 3D com intervalo controlado para manter 60 FPS
     const now = performance.now();
     const isMobile = window.innerWidth <= 860;
-    const interval = isMobile ? 32 : 16;
+    const interval = isMobile ? 140 : 100;
     if (!state.lastLightingUpdate || now - state.lastLightingUpdate >= interval || state.strokeIndex >= total) {
       engine.applyImpastoAndCanvasLighting(params, preset, false);
       state.lastLightingUpdate = now;
@@ -833,7 +843,7 @@
 
     const pct = Math.min(100, Math.round((state.strokeIndex / total) * 100));
     progressFill.style.width = `${pct}%`;
-    statusText.textContent = `${currentPassName} (${pct}%)`;
+    statusText.textContent = `${currentPassName || 'Pintando'} (${pct}%)`;
     strokeCounterEl.textContent = `${state.totalStrokesRendered.toLocaleString('pt-BR')} pinceladas`;
 
     if (state.strokeIndex >= total) {
