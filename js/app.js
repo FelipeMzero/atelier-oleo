@@ -27,6 +27,7 @@
   const instantFinishBtn = document.getElementById('instant-finish-btn');
   const replayBtn = document.getElementById('replay-btn');
   const downloadBtn = document.getElementById('download-btn');
+  const stageDownloadBtn = document.getElementById('stage-download-btn');
   const applyReconstructBtn = document.getElementById('apply-reconstruct-btn');
 
   // Modal de Exportação com Moldura
@@ -418,6 +419,9 @@
     canvasStage.classList.add('hidden');
     dropzone.classList.remove('hidden');
     downloadBtn.disabled = true;
+    if (stageDownloadBtn) {
+      stageDownloadBtn.disabled = true;
+    }
     applyReconstructBtn.disabled = true;
     fileInput.value = '';
   }
@@ -429,15 +433,26 @@
     initPaintingProcess();
   });
 
-  downloadBtn.addEventListener('click', (e) => {
-    e.preventDefault();
+  function handleOpenSaveModal() {
     if (!state.sourceImage) return;
-    // Se a pintura ainda estiver em andamento, finaliza para exportar com máxima nitidez
+    // Se a pintura ainda estiver em andamento, finaliza com máxima nitidez antes de emoldurar
     if (!state.isFinished) {
       finishPaintingInstantly();
     }
     openExportModal();
+  }
+
+  downloadBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    handleOpenSaveModal();
   });
+
+  if (stageDownloadBtn) {
+    stageDownloadBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      handleOpenSaveModal();
+    });
+  }
 
   function getExportOptions() {
     return {
@@ -459,11 +474,15 @@
 
   function openExportModal() {
     exportModal.classList.remove('hidden');
-    updateExportPreview();
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(() => {
+      updateExportPreview();
+    });
   }
 
   function closeExportModal() {
     exportModal.classList.add('hidden');
+    document.body.style.overflow = '';
   }
 
   closeExportModalBtn.addEventListener('click', (e) => {
@@ -499,14 +518,107 @@
   exportTitleInput.addEventListener('input', updateExportPreview);
   exportAuthorInput.addEventListener('input', updateExportPreview);
 
-  confirmDownloadBtn.addEventListener('click', (e) => {
+  confirmDownloadBtn.addEventListener('click', async (e) => {
     e.preventDefault();
     if (!state.sourceImage) return;
+
+    // Renderiza a moldura atualizada
     updateExportPreview();
-    const link = document.createElement('a');
-    link.download = `atelier-oleo-quadro-${state.activePreset}-${Date.now()}.png`;
-    link.href = exportPreviewCanvas.toDataURL('image/png');
-    link.click();
+
+    const originalHtml = confirmDownloadBtn.innerHTML;
+    confirmDownloadBtn.disabled = true;
+    confirmDownloadBtn.innerHTML = `
+      <svg class="spinner-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5">
+        <circle cx="12" cy="12" r="9" stroke-dasharray="30" stroke-dashoffset="10"/>
+      </svg>
+      <span>Processando Imagem...</span>
+    `;
+
+    const fileName = `atelier-oleo-${state.activePreset || 'quadro'}-${Date.now()}.png`;
+
+    try {
+      // Converte canvas para Blob de forma assíncrona (não trava a thread principal em dispositivos móveis)
+      const blob = await new Promise((resolve) => {
+        exportPreviewCanvas.toBlob(resolve, 'image/png');
+      });
+
+      if (!blob) {
+        throw new Error('Falha ao gerar o blob da imagem');
+      }
+
+      const isMobile = /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+                       (navigator.maxTouchPoints && navigator.maxTouchPoints > 2);
+
+      let sharedSuccess = false;
+
+      // 1. Em dispositivos móveis modernos (iOS e Android), abre o menu nativo de compartilhamento/salvar fotos
+      if (isMobile && navigator.canShare) {
+        try {
+          const file = new File([blob], fileName, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: 'Atelier de Pintura a Óleo',
+              text: 'Quadro emoldurado criado com o Atelier de Óleo.',
+              files: [file]
+            });
+            sharedSuccess = true;
+          }
+        } catch (shareErr) {
+          // Se o usuário apenas fechou a janela nativa de compartilhamento (AbortError), não gera erro
+          if (shareErr.name === 'AbortError') {
+            confirmDownloadBtn.disabled = false;
+            confirmDownloadBtn.innerHTML = originalHtml;
+            return;
+          }
+          // Caso ocorra outro erro, prossegue para o download direto por link blob
+        }
+      }
+
+      // 2. Download direto via Blob URL (altamente compatível com Desktop, Android Chrome e Safari)
+      if (!sharedSuccess) {
+        const blobUrl = URL.createObjectURL(blob);
+        const tempLink = document.createElement('a');
+        tempLink.style.display = 'none';
+        tempLink.href = blobUrl;
+        tempLink.download = fileName;
+        document.body.appendChild(tempLink);
+        tempLink.click();
+
+        setTimeout(() => {
+          if (tempLink.parentNode) {
+            document.body.removeChild(tempLink);
+          }
+          URL.revokeObjectURL(blobUrl);
+        }, 15000);
+      }
+
+      confirmDownloadBtn.innerHTML = `
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        <span>Quadro Salvo com Sucesso!</span>
+      `;
+
+      setTimeout(() => {
+        confirmDownloadBtn.disabled = false;
+        confirmDownloadBtn.innerHTML = originalHtml;
+      }, 2500);
+
+    } catch (err) {
+      console.error('Erro ao exportar quadro:', err);
+      // Fallback clássico por dataURL caso toBlob não esteja disponível
+      try {
+        const dataUrl = exportPreviewCanvas.toDataURL('image/png');
+        const fallbackLink = document.createElement('a');
+        fallbackLink.download = fileName;
+        fallbackLink.href = dataUrl;
+        fallbackLink.click();
+      } catch (fallbackErr) {
+        alert('Não foi possível salvar automaticamente. Toque e segure sobre a imagem acima e selecione "Salvar Imagem".');
+      }
+      confirmDownloadBtn.disabled = false;
+      confirmDownloadBtn.innerHTML = originalHtml;
+    }
   });
 
   frameToggleBtn.addEventListener('click', (e) => {
@@ -649,6 +761,9 @@
     dropzone.classList.add('hidden');
     canvasStage.classList.remove('hidden');
     downloadBtn.disabled = false;
+    if (stageDownloadBtn) {
+      stageDownloadBtn.disabled = false;
+    }
     applyReconstructBtn.disabled = false;
 
     engine.setupDimensions(img, 920);
@@ -738,11 +853,18 @@
     const preset = getActivePresetObject();
     const queue = engine.strokeQueue;
     const total = queue.length;
+    const remaining = total - state.strokeIndex;
+
+    // Fast-forward adaptativo: se houver milhares de pinceladas pendentes,
+    // processa com passo calculado para renderizar detalhes sem travar o browser mobile
+    const step = remaining > 1200 ? Math.ceil(remaining / 800) : 1;
 
     while (state.strokeIndex < total) {
-      engine.renderBrushStroke(queue[state.strokeIndex++], params, preset);
+      engine.renderBrushStroke(queue[state.strokeIndex], params, preset);
       state.totalStrokesRendered++;
+      state.strokeIndex += step;
     }
+    state.strokeIndex = total;
 
     completePainting();
   }

@@ -416,6 +416,31 @@ kbd {
   font-weight: 600;
 }
 
+.toggle-pill-save {
+  background: linear-gradient(135deg, #d89f43 0%, #aa7229 100%);
+  border-color: #f7d58b;
+  color: #120e0a;
+  font-weight: 700;
+  box-shadow: 0 3px 12px rgba(216, 159, 67, 0.35);
+}
+
+.toggle-pill-save:hover {
+  background: linear-gradient(135deg, #e5ab4e 0%, #ba8032 100%);
+  color: #0d0a07;
+  border-color: #ffe6ac;
+}
+
+.spinner-icon {
+  animation: spin-kf 0.85s linear infinite;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+@keyframes spin-kf {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 .stage-hint {
   font-size: 0.76rem;
   color: var(--text-muted);
@@ -949,8 +974,10 @@ input[type="range"]::-moz-range-thumb {
   }
 
   .export-modal-card {
-    max-height: 94vh;
-    max-height: 94dvh;
+    height: 92vh;
+    height: 92dvh;
+    max-height: 92vh;
+    max-height: 92dvh;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     border-bottom: none;
     width: 100%;
@@ -961,6 +988,8 @@ input[type="range"]::-moz-range-thumb {
     flex-direction: column;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
   .export-preview-area {
@@ -1107,6 +1136,14 @@ input[type="range"]::-moz-range-thumb {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.4rem;
+  }
+
+  .view-toggles #stage-download-btn {
+    grid-column: 1 / -1;
+    order: -1;
+    font-size: 0.86rem;
+    padding: 0.62rem 1rem;
+    border-radius: var(--radius-md);
   }
 
   .view-toggles #stage-options-btn {
