@@ -53,6 +53,8 @@
   const headerOptionsBtn = document.getElementById('header-options-btn');
   const stageOptionsBtn = document.getElementById('stage-options-btn');
   const scrollToCanvasBtn = document.getElementById('scroll-to-canvas-btn');
+  const modelCards = document.querySelectorAll('.model-card');
+  const variationPills = document.querySelectorAll('.variation-pill');
   const stylePresetBtns = document.querySelectorAll('.style-card');
   const brushSizeInput = document.getElementById('brush-size');
   const detailLevelInput = document.getElementById('detail-level');
@@ -80,7 +82,8 @@
 
   const state = {
     sourceImage: null,
-    activePreset: 'atelier',
+    activeModel: 'oil',
+    activePreset: 'oil_classic',
     selectedExportFrame: 'museum_gold',
     isPlaying: false,
     isFinished: false,
@@ -195,6 +198,13 @@
       e.preventDefault();
       e.stopPropagation();
       const sampleType = btn.dataset.sample;
+      if (sampleType === 'starry') {
+        applyPresetToInputs('vangogh_starry');
+      } else if (sampleType === 'stilllife') {
+        applyPresetToInputs('vangogh_sunflowers');
+      } else if (sampleType === 'landscape') {
+        applyPresetToInputs('oil_classic');
+      }
       const sampleCanvas = generateSampleScene(sampleType);
       const dataUrl = sampleCanvas.toDataURL('image/png');
       loadFromDataUrl(dataUrl);
@@ -209,6 +219,8 @@
     const preset = STYLE_PRESETS[presetKey];
     if (!preset) return;
     state.activePreset = presetKey;
+    state.activeModel = preset.model || 'oil';
+
     brushSizeInput.value = preset.brushSize;
     detailLevelInput.value = preset.detailLevel;
     strokeCurvatureInput.value = preset.strokeCurvature;
@@ -217,6 +229,20 @@
     canvasTextureInput.value = preset.canvasTexture;
     colorVibranceInput.value = preset.colorVibrance;
     warmthShiftInput.value = preset.warmthShift;
+
+    // Sincroniza classes visuais ativas nos cards de modelo e nas pílulas de variação
+    modelCards.forEach((card) => {
+      card.classList.toggle('active', card.dataset.model === state.activeModel);
+    });
+
+    variationPills.forEach((pill) => {
+      pill.classList.toggle('active', pill.dataset.preset === presetKey);
+    });
+
+    if (badgeAfter) {
+      badgeAfter.textContent = state.activeModel === 'vangogh' ? 'Pintura Van Gogh' : 'Pintura a Óleo';
+    }
+
     updateControlLabels();
   }
 
@@ -259,6 +285,34 @@
     });
   }
 
+  // Cliques nos Cards de Modelo Principal (Óleo / Van Gogh)
+  modelCards.forEach((card) => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.variation-pill')) return;
+      e.preventDefault();
+      const model = card.dataset.model;
+      const defaultPreset = model === 'vangogh' ? 'vangogh_starry' : 'oil_classic';
+      applyPresetToInputs(defaultPreset);
+      if (state.sourceImage) {
+        initPaintingProcess();
+      }
+    });
+  });
+
+  // Cliques nas Variações de cada Modelo
+  variationPills.forEach((pill) => {
+    pill.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const presetKey = pill.dataset.preset;
+      applyPresetToInputs(presetKey);
+      if (state.sourceImage) {
+        initPaintingProcess();
+      }
+    });
+  });
+
+  // Suporte a cards de estilo legados caso existam
   stylePresetBtns.forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
@@ -699,7 +753,7 @@
   }
 
   // Inicializa com o modelo Pintura a Óleo Clássica selecionado por padrão
-  applyPresetToInputs('atelier');
+  applyPresetToInputs('oil_classic');
 
   // Restaura automaticamente a foto ativa caso a página tenha sido recarregada pelo Live Server
   try {

@@ -246,33 +246,58 @@
 
       <div class="panel-section">
         <div class="section-header">
-          <h3>Estilo de Pintura</h3>
-          <span class="section-tag">Técnica</span>
+          <h3>Modelos de Pintura</h3>
+          <span class="section-tag">2 Modelos</span>
         </div>
-        <div class="style-grid" id="style-presets">
-          <button type="button" class="style-card featured-card active" data-preset="atelier">
-            <div class="style-card-top">
-              <span class="style-title">Pintura a Óleo Clássica</span>
-              <span class="style-badge">Alta Nitidez</span>
+        
+        <div class="model-grid" id="model-grid">
+          <!-- MODELO 1: PINTURA A ÓLEO CLÁSSICA -->
+          <div class="model-card card-oil active" data-model="oil" id="model-card-oil">
+            <div class="model-card-header">
+              <span class="model-card-title">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                </svg>
+                Pintura a Óleo Clássica
+              </span>
+              <span class="model-badge model-badge-oil">Alta Fidelidade</span>
             </div>
-            <span class="style-desc">Pinceladas guiadas pelos contornos reais da foto com acabamento a óleo nítido e relevo 3D</span>
-          </button>
+            <p class="model-card-desc">Pinceladas guiadas pelos contornos reais da foto com velaturas a óleo e relevo 3D de galeria.</p>
 
-          <button type="button" class="style-card featured-card" data-preset="vangogh">
-            <div class="style-card-top">
-              <span class="style-title">Pintura Estilo Van Gogh</span>
-              <span class="style-badge">Pós-Impressionismo</span>
+            <div class="variations-container">
+              <span class="variations-label">Variações do Modelo</span>
+              <div class="variation-pills" id="oil-variations">
+                <button type="button" class="variation-pill active" data-preset="oil_classic">Galeria Clássica</button>
+                <button type="button" class="variation-pill" data-preset="oil_portrait">Retrato &amp; Detalhes</button>
+                <button type="button" class="variation-pill" data-preset="oil_impasto">Alla Prima / Espátula</button>
+              </div>
             </div>
-            <span class="style-desc">Pinceladas rítmicas em turbilhão e vibração de cores mantendo a nitidez das feições</span>
-          </button>
+          </div>
 
-          <button type="button" class="style-card featured-card disney-card hidden" data-preset="disney" hidden aria-hidden="true">
-            <div class="style-card-top">
-              <span class="style-title">Efeito Disney</span>
-              <span class="style-badge badge-experimental">Experimental</span>
+          <!-- MODELO 2: PINTURA ESTILO VAN GOGH -->
+          <div class="model-card card-vangogh" data-model="vangogh" id="model-card-vangogh">
+            <div class="model-card-header">
+              <span class="model-card-title">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="9"/>
+                  <path d="M12 3a9 9 0 0 1 9 9"/>
+                  <path d="M12 7a5 5 0 0 1 5 5"/>
+                </svg>
+                Pintura Estilo Van Gogh
+              </span>
+              <span class="model-badge model-badge-vangogh">Pós-Impressionismo</span>
             </div>
-            <span class="style-desc">Ilustração encantada com pele suavizada, contornos artísticos definidos e brilho mágico</span>
-          </button>
+            <p class="model-card-desc">Turbilhões de ondas (Curl Noise), pinceladas rítmicas e vibração de cores preservando as feições.</p>
+
+            <div class="variations-container">
+              <span class="variations-label">Variações do Modelo</span>
+              <div class="variation-pills" id="vangogh-variations">
+                <button type="button" class="variation-pill" data-preset="vangogh_starry">Noite Estrelada</button>
+                <button type="button" class="variation-pill" data-preset="vangogh_sunflowers">Girassóis &amp; Arles</button>
+                <button type="button" class="variation-pill" data-preset="vangogh_portrait">Retrato Expressivo</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

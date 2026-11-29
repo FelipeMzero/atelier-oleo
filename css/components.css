@@ -421,7 +421,160 @@ kbd {
   color: var(--text-muted);
 }
 
-/* Style Preset Cards */
+/* Style Preset Cards & Two Core Models */
+.model-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.model-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 0.35rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: all 0.22s ease;
+  width: 100%;
+}
+
+.model-card:hover {
+  border-color: var(--border-highlight);
+  background: var(--bg-card);
+  transform: translateY(-1px);
+}
+
+.model-card.card-oil {
+  border-left: 3px solid var(--accent-gold);
+}
+
+.model-card.card-oil.active {
+  background: linear-gradient(135deg, rgba(224, 173, 94, 0.18), rgba(42, 34, 25, 0.7));
+  border-color: var(--accent-gold);
+  box-shadow: 0 4px 18px rgba(224, 173, 94, 0.15), inset 0 0 0 1px rgba(224, 173, 94, 0.35);
+}
+
+.model-card.card-vangogh {
+  border-left: 3px solid var(--accent-vangogh-yellow);
+}
+
+.model-card.card-vangogh.active {
+  background: linear-gradient(135deg, rgba(30, 68, 138, 0.42), rgba(245, 197, 66, 0.16));
+  border-color: var(--accent-vangogh-yellow);
+  box-shadow: 0 4px 18px rgba(30, 68, 138, 0.25), inset 0 0 0 1px rgba(245, 197, 66, 0.4);
+}
+
+.model-card-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.model-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.model-card.active .model-card-title {
+  color: #fff;
+}
+
+.model-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+}
+
+.model-badge-oil {
+  color: #16120e;
+  background: linear-gradient(90deg, var(--accent-gold), var(--accent-amber));
+}
+
+.model-badge-vangogh {
+  color: #0b1528;
+  background: linear-gradient(90deg, #f5c542, #ffd966);
+}
+
+.model-card-desc {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.38;
+}
+
+.model-card.active .model-card-desc {
+  color: var(--text-secondary);
+}
+
+/* Variations Selector */
+.variations-container {
+  margin-top: 0.35rem;
+  width: 100%;
+}
+
+.variations-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 0.35rem;
+  display: block;
+}
+
+.variation-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.variation-pill {
+  padding: 0.32rem 0.65rem;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+
+.variation-pill:hover {
+  border-color: var(--border-highlight);
+  color: var(--text-primary);
+}
+
+.variation-pill.active {
+  background: rgba(224, 173, 94, 0.18);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+  font-weight: 600;
+}
+
+.model-card.card-vangogh .variation-pill.active {
+  background: rgba(245, 197, 66, 0.22);
+  border-color: var(--accent-vangogh-yellow);
+  color: var(--accent-vangogh-yellow);
+}
+
 .style-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
